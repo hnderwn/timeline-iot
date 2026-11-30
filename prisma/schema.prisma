@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum WorkPackageType {
+  PHASE
+  TASK
+  MILESTONE
+  BUG
+}
+
+enum WorkPackageStatus {
+  NEW
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  BLOCKED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum RelationType {
+  FINISH_TO_START
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         Role          @default(MEMBER)
+  sessions     Session[]
+  assigned     WorkPackage[] @relation("Assignee")
+  authored     WorkPackage[] @relation("Author")
+  comments     Comment[]
+  activities   ActivityLog[]
+  createdAt    DateTime      @default(now())
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  description  String?
+  workPackages WorkPackage[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model WorkPackage {
+  id           String                @id @default(cuid())
+  projectId    String
+  project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId     String?
+  parent       WorkPackage?          @relation("Hierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     WorkPackage[]         @relation("Hierarchy")
+  type         WorkPackageType       @default(TASK)
+  subject      String
+  description  String?
+  status       WorkPackageStatus     @default(NEW)
+  priority     Priority              @default(NORMAL)
+  assigneeId   String?
+  assignee     User?                 @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  authorId     String
+  author       User                  @relation("Author", fields: [authorId], references: [id])
+  startDate    DateTime?
+  dueDate      DateTime?
+  progress     Int                   @default(0)
+  position     Int                   @default(0)
+  predecessors WorkPackageRelation[] @relation("Successor")
+  successors   WorkPackageRelation[] @relation("Predecessor")
+  comments     Comment[]
+  activities   ActivityLog[]
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([projectId, position])
+  @@index([parentId])
+}
+
+model WorkPackageRelation {
+  id            String       @id @default(cuid())
+  predecessorId String
+  predecessor   WorkPackage  @relation("Predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successorId   String
+  successor     WorkPackage  @relation("Successor", fields: [successorId], references: [id], onDelete: Cascade)
+  type          RelationType @default(FINISH_TO_START)
+  lagDays       Int          @default(0)
+
+  @@unique([predecessorId, successorId])
+}
+
+model Comment {
+  id            String      @id @default(cuid())
+  workPackageId String
+  workPackage   WorkPackage @relation(fields: [workPackageId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User        @relation(fields: [authorId], references: [id])
+  content       String
+  createdAt     DateTime    @default(now())
+
+  @@index([workPackageId, createdAt])
+}
+
+model ActivityLog {
+  id            String      @id @default(cuid())
+  workPackageId String
+  workPackage   WorkPackage @relation(fields: [workPackageId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  action        String
+  changesJson   Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([workPackageId, createdAt])
+}

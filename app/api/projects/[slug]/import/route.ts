@@ -4,6 +4,8 @@ import { requireApiAuth } from "@/lib/auth/api-guard";
 import { toUtcDay } from "@/lib/scheduler/date-utils";
 import { hasDependencyCycle } from "@/lib/scheduler/engine";
 import { syncProjectSchedule } from "@/lib/services/work-package-service";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
+import { createProjectSnapshot } from "@/lib/services/versioning-service";
 import {
   parseCsvMatrix,
   parseWorkPackageMatrix,
@@ -65,6 +67,12 @@ export async function POST(
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      await createProjectSnapshot(tx, {
+        projectId: project.id,
+        actorId: auth.user.id,
+        triggerType: "AUTO_PRE_IMPORT",
+      });
+
       const [existingWps, users, maxPosAgg] = await Promise.all([
         tx.workPackage.findMany({
           where: { projectId: project.id },
@@ -127,15 +135,16 @@ export async function POST(
         subjectToId.set(row.subject.trim().toLowerCase(), created.id);
         createdByRow.set(row.rowNumber, { id: created.id, row });
 
-        await tx.activityLog.create({
-          data: {
-            workPackageId: created.id,
-            userId: auth.user.id,
-            action: "CREATED",
-            changesJson: {
-              subject: { from: null, to: created.subject },
-              source: { from: null, to: "IMPORT" },
-            },
+        await recordProjectActivity(tx, {
+          projectId: project.id,
+          workPackageId: created.id,
+          targetSubject: created.subject,
+          userId: auth.user.id,
+          scope: "IMPORT",
+          action: "CREATED",
+          changesJson: {
+            subject: { from: null, to: created.subject },
+            source: { from: null, to: "IMPORT" },
           },
         });
       }
@@ -218,6 +227,20 @@ export async function POST(
 
       const skipIds = new Set(Array.from(createdByRow.values()).map((c) => c.id));
       await syncProjectSchedule(tx, project.id, auth.user.id, skipIds);
+
+      await recordProjectActivity(tx, {
+        projectId: project.id,
+        targetSubject: `Import ${createdByRow.size} Work Package`,
+        userId: auth.user.id,
+        scope: "IMPORT",
+        action: "IMPORTED",
+        changesJson: {
+          imported: {
+            from: null,
+            to: `${createdByRow.size} item (${relationsCreated} relasi)`,
+          },
+        },
+      });
 
       return {
         importedCount: createdByRow.size,

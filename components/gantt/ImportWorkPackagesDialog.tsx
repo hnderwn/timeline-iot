@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertCircle,
@@ -83,6 +83,8 @@ export function ImportWorkPackagesDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [copiedErrors, setCopiedErrors] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dragDepthRef = useRef(0);
 
   const headers = useMemo(() => rawMatrix[0] ?? [], [rawMatrix]);
 
@@ -108,17 +110,23 @@ export function ImportWorkPackagesDialog({
     URL.revokeObjectURL(url);
   }
 
-  async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function processSelectedFile(file: File) {
+    const lower = file.name.toLowerCase();
+    const isExcel = lower.endsWith(".xlsx") || lower.endsWith(".xls");
+    const isCsv = lower.endsWith(".csv") || file.type === "text/csv";
+
+    if (!isExcel && !isCsv) {
+      setSubmitError(
+        `Format file "${file.name}" tidak didukung. Gunakan file .csv, .xls, atau .xlsx.`
+      );
+      return;
+    }
 
     setSubmitError(null);
     setCopiedErrors(false);
     setFileName(file.name);
 
-    const lower = file.name.toLowerCase();
-
-    if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+    if (isExcel) {
       setParsingFile(true);
       try {
         const formData = new FormData();
@@ -159,6 +167,50 @@ export function ImportWorkPackagesDialog({
     setColumnMapping(detected);
     if (detected.subject === undefined) {
       setShowMapping(true);
+    }
+  }
+
+  async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await processSelectedFile(file);
+  }
+
+  function handleModalDragEnter(event: React.DragEvent) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDraggingFile(true);
+  }
+
+  function handleModalDragOver(event: React.DragEvent) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+  }
+
+  function handleModalDragLeave(event: React.DragEvent) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFile(false);
+    }
+  }
+
+  async function handleModalDrop(event: React.DragEvent) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDraggingFile(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      await processSelectedFile(file);
     }
   }
 
@@ -254,7 +306,18 @@ export function ImportWorkPackagesDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+        <Dialog.Content
+          onDragEnter={handleModalDragEnter}
+          onDragOver={handleModalDragOver}
+          onDragLeave={handleModalDragLeave}
+          onDrop={(e) => void handleModalDrop(e)}
+          className={cn(
+            "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[95vw] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-white p-5 shadow-xl transition",
+            isDraggingFile
+              ? "border-[#1A67A3] ring-4 ring-[#1A67A3]/20"
+              : "border-slate-200"
+          )}
+        >
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-[#1A67A3]" />
@@ -353,15 +416,24 @@ export function ImportWorkPackagesDialog({
             </div>
           )}
 
-          {/* File Picker */}
-          <label className="mb-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50/50 px-4 py-4 text-center transition hover:border-[#1A67A3] hover:bg-sky-50/40">
+          {/* File Picker & Dropzone */}
+          <label
+            className={cn(
+              "mb-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-4 text-center transition",
+              isDraggingFile
+                ? "border-[#1A67A3] bg-sky-50/80 ring-2 ring-[#1A67A3]/25"
+                : "border-slate-300 bg-slate-50/50 hover:border-[#1A67A3] hover:bg-sky-50/40"
+            )}
+          >
             <Upload className="mb-1 h-5 w-5 text-[#1A67A3]" />
             <span className="text-xs font-semibold text-slate-700">
               {parsingFile
                 ? "Membaca file Excel..."
-                : fileName
-                  ? `File dipilih: ${fileName}`
-                  : "Pilih file .csv, .xls, atau .xlsx"}
+                : isDraggingFile
+                  ? "Lepaskan file di sini untuk mengunggah (.csv, .xls, .xlsx)"
+                  : fileName
+                    ? `File dipilih: ${fileName} (tarik file baru atau klik untuk mengganti)`
+                    : "Tarik & lepas file ke sini, atau klik untuk memilih (.csv, .xls, .xlsx)"}
             </span>
             <span className="mt-0.5 text-[11px] text-slate-400">
               Mendukung tanggal YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY, maupun format Excel native
@@ -478,13 +550,13 @@ export function ImportWorkPackagesDialog({
                 <table className="w-full text-left text-[11px]">
                   <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-500">
                     <tr>
-                      <th className="px-2.5 py-1.5">Subject / Perihal</th>
-                      <th className="px-2 py-1.5">Type</th>
-                      <th className="px-2 py-1.5">Status</th>
-                      <th className="px-2 py-1.5">Parent</th>
-                      <th className="px-2 py-1.5">Start</th>
-                      <th className="px-2 py-1.5">Due</th>
-                      <th className="px-2 py-1.5 text-right">%</th>
+                      <th className="min-w-[220px] px-2.5 py-1.5">Subject / Perihal</th>
+                      <th className="whitespace-nowrap px-2.5 py-1.5">Type</th>
+                      <th className="whitespace-nowrap px-2.5 py-1.5">Status</th>
+                      <th className="min-w-[140px] px-2.5 py-1.5">Parent</th>
+                      <th className="whitespace-nowrap px-2.5 py-1.5">Start</th>
+                      <th className="whitespace-nowrap px-2.5 py-1.5">Due</th>
+                      <th className="whitespace-nowrap px-2.5 py-1.5 text-right">%</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -493,36 +565,36 @@ export function ImportWorkPackagesDialog({
                         <td className="px-2.5 py-1.5 font-medium text-slate-800">
                           {row.subject}
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="whitespace-nowrap px-2.5 py-1.5">
                           <span
                             className={cn(
-                              "rounded border px-1.5 py-0.5 text-[9px] font-bold",
+                              "inline-block whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-bold",
                               TYPE_BADGE_CLASSES[row.type]
                             )}
                           >
                             {TYPE_LABELS[row.type]}
                           </span>
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="whitespace-nowrap px-2.5 py-1.5">
                           <span
                             className={cn(
-                              "rounded border px-1.5 py-0.5 text-[9px] font-medium",
+                              "inline-block whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-medium",
                               STATUS_BADGE_CLASSES[row.status]
                             )}
                           >
                             {STATUS_LABELS[row.status]}
                           </span>
                         </td>
-                        <td className="px-2 py-1.5 text-slate-500">
+                        <td className="px-2.5 py-1.5 text-slate-500">
                           {row.parentSubject ?? "—"}
                         </td>
-                        <td className="px-2 py-1.5 font-mono text-slate-500">
+                        <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-slate-500">
                           {row.startDate ?? "—"}
                         </td>
-                        <td className="px-2 py-1.5 font-mono text-slate-500">
+                        <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-slate-500">
                           {row.dueDate ?? "—"}
                         </td>
-                        <td className="px-2 py-1.5 text-right font-mono">
+                        <td className="whitespace-nowrap px-2.5 py-1.5 text-right font-mono">
                           {row.progress}%
                         </td>
                       </tr>

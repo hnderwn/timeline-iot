@@ -8,7 +8,7 @@ import {
   stepZoomIn,
   stepZoomOut,
 } from "@/lib/gantt/tree-utils";
-import { toUtcDay } from "@/lib/scheduler/date-utils";
+import { formatCompactDateRange, toUtcDay } from "@/lib/scheduler/date-utils";
 
 describe("gantt tree-utils", () => {
   const items = [
@@ -60,5 +60,15 @@ describe("gantt tree-utils", () => {
     expect(getTickDensityMode(38)).toBe("DAY");
     expect(getTickDensityMode(16)).toBe("WEEK");
     expect(getTickDensityMode(8)).toBe("MONTH");
+  });
+
+  it("formats compact UTC date ranges consistently for bar labels", () => {
+    expect(formatCompactDateRange("2026-12-01", "2026-12-05")).toBe(
+      "01 Des - 05 Des"
+    );
+    expect(formatCompactDateRange("2026-12-10", "2026-12-10")).toBe("10 Des");
+    expect(formatCompactDateRange("2026-12-28", "2027-01-05")).toBe(
+      "28 Des 2026 - 05 Jan 2027"
+    );
   });
 });

@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { addUtcDays, diffUtcDays, formatUtcDateString, toUtcDay } from "@/lib/scheduler/date-utils";
+import {
+  addUtcDays,
+  diffUtcDays,
+  formatCompactDateRange,
+  formatUtcDateString,
+  toUtcDay,
+} from "@/lib/scheduler/date-utils";
 import {
   computeBarGeometry,
   getTickDensityMode,
@@ -93,7 +99,7 @@ export function GanttTimelinePane({
   const tickDensity = getTickDensityMode(dayWidthPx);
   const totalWidth = totalDays * dayWidthPx;
   const canvasWidth =
-    theme.labelPosition === "outside" ? totalWidth + 220 : totalWidth;
+    theme.labelPosition === "outside" ? totalWidth + 320 : totalWidth + 160;
   const bodyHeight = Math.max(rows.length * rowHeight, 320);
 
   const relationFocus = useMemo(() => {
@@ -528,6 +534,10 @@ export function GanttTimelinePane({
               rangeStart,
               dayWidthPx
             );
+            const dateRangeLabel = formatCompactDateRange(
+              effectiveStart,
+              effectiveDue
+            );
             const topOffset = index * rowHeight;
             const isSelected = selectedId === item.id;
             const isDragging = drag?.id === item.id;
@@ -561,7 +571,10 @@ export function GanttTimelinePane({
                     )}
                   />
                   <span className="whitespace-nowrap text-[11px] font-semibold text-slate-800">
-                    {item.subject}
+                    {item.subject}{" "}
+                    <span className="font-normal text-slate-500">
+                      ({dateRangeLabel})
+                    </span>
                   </span>
                   {isDragging && (
                     <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-white shadow">
@@ -636,11 +649,14 @@ export function GanttTimelinePane({
                   )}
                   {theme.labelPosition === "outside" ? (
                     <span className="pointer-events-none absolute left-full top-1/2 z-10 ml-2 -translate-y-1/2 whitespace-nowrap text-[11px] font-semibold text-slate-800">
-                      {item.subject} ({item.progress}%)
+                      {item.subject}{" "}
+                      <span className="font-normal text-slate-500">
+                        ({item.progress}% · {dateRangeLabel})
+                      </span>
                     </span>
                   ) : (
                     <span className="pointer-events-none absolute inset-0 flex items-center truncate px-2 text-[10px] font-semibold">
-                      {item.subject} ({item.progress}%)
+                      {item.subject} ({item.progress}% · {dateRangeLabel})
                     </span>
                   )}
                   {canEdit && !hasChildren && (
@@ -727,6 +743,9 @@ export function GanttTimelinePane({
                       <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-rose-500 ring-1 ring-rose-700" />
                     )}
                     <span>{item.subject}</span>
+                    <span className="text-[10px] font-normal text-slate-500">
+                      ({dateRangeLabel})
+                    </span>
                   </span>
                 ) : (
                   <span className="pointer-events-none relative z-10 flex items-center gap-1 truncate px-2 text-[11px] font-medium">
@@ -736,7 +755,9 @@ export function GanttTimelinePane({
                     {item.status === "BLOCKED" && (
                       <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-rose-300 ring-1 ring-rose-700" />
                     )}
-                    <span className="truncate">{item.subject}</span>
+                    <span className="truncate">
+                      {item.subject} ({dateRangeLabel})
+                    </span>
                   </span>
                 )}
 

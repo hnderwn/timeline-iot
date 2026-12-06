@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/api-guard";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 
 /**
  * @description Menambahkan komentar tim pada suatu Work Package dan mencatat ActivityLog
@@ -29,7 +30,7 @@ export async function POST(
 
     const workPackage = await prisma.workPackage.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, projectId: true, subject: true },
     });
 
     if (!workPackage) {
@@ -51,14 +52,15 @@ export async function POST(
         },
       });
 
-      await tx.activityLog.create({
-        data: {
-          workPackageId: id,
-          userId: auth.user.id,
-          action: "COMMENTED",
-          changesJson: {
-            comment: { from: null, to: content.slice(0, 120) },
-          },
+      await recordProjectActivity(tx, {
+        projectId: workPackage.projectId,
+        workPackageId: id,
+        targetSubject: workPackage.subject,
+        userId: auth.user.id,
+        scope: "COMMENT",
+        action: "COMMENTED",
+        changesJson: {
+          comment: { from: null, to: content.slice(0, 120) },
         },
       });
 

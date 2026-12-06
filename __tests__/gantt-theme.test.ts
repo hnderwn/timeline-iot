@@ -11,6 +11,9 @@ describe("gantt theme-presets", () => {
     expect(normal.arrowStrokeWidth).toBeLessThan(thick.arrowStrokeWidth);
     expect(thin.taskBarHeight).toBeLessThan(normal.taskBarHeight);
     expect(normal.taskBarHeight).toBeLessThan(thick.taskBarHeight);
+    expect(thin.phaseBarHeight).toBeGreaterThanOrEqual(thin.taskBarHeight);
+    expect(normal.phaseBarHeight).toBeGreaterThanOrEqual(normal.taskBarHeight);
+    expect(thick.phaseBarHeight).toBeGreaterThanOrEqual(thick.taskBarHeight);
   });
 
   it("provides distinct arrow strokes and bar classes for soft, default, and bold contrast", () => {

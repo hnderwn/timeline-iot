@@ -666,7 +666,12 @@ function normalizeToken(raw: unknown): string {
     .replace(/[\s-]+/g, "_");
 }
 
-function mapTypeValue(raw: unknown): WorkPackageTypeValue {
+/**
+ * @description Memetakan label teks tipe kegiatan (Indonesia/Inggris/Notion) ke enum WorkPackageTypeValue
+ * @param {unknown} raw - Nilai teks mentah
+ * @returns {WorkPackageTypeValue} Nilai enum tipe
+ */
+export function mapTypeValue(raw: unknown): WorkPackageTypeValue {
   const token = normalizeToken(raw);
   if (!token) return "TASK";
   if (
@@ -694,12 +699,18 @@ function mapTypeValue(raw: unknown): WorkPackageTypeValue {
   return "TASK";
 }
 
-function mapStatusValue(raw: unknown): WorkPackageStatusValue {
+/**
+ * @description Memetakan label status (Indonesia/Inggris/Notion default) ke enum WorkPackageStatusValue
+ * @param {unknown} raw - Nilai status mentah
+ * @returns {WorkPackageStatusValue} Nilai enum status
+ */
+export function mapStatusValue(raw: unknown): WorkPackageStatusValue {
   const token = normalizeToken(raw);
   if (!token) return "NEW";
   if (
     token === "NEW" ||
     token === "BARU" ||
+    token === "NOT_STARTED" ||
     token === "TO_DO" ||
     token === "TODO" ||
     token === "OPEN" ||
@@ -752,7 +763,12 @@ function mapStatusValue(raw: unknown): WorkPackageStatusValue {
   return "NEW";
 }
 
-function mapPriorityValue(raw: unknown): PriorityValue {
+/**
+ * @description Memetakan label prioritas ke enum PriorityValue
+ * @param {unknown} raw - Nilai prioritas mentah
+ * @returns {PriorityValue} Nilai enum prioritas
+ */
+export function mapPriorityValue(raw: unknown): PriorityValue {
   const token = normalizeToken(raw);
   if (!token) return "NORMAL";
   if (token === "LOW" || token === "RENDAH") return "LOW";

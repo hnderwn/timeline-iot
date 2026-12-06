@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/api-guard";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 import {
   createWorkPackageRelationWithCascade,
   syncProjectSchedule,
@@ -77,7 +78,7 @@ export async function DELETE(
       const relation = await tx.workPackageRelation.findUnique({
         where: { id: relationId },
         include: {
-          successor: { select: { projectId: true } },
+          successor: { select: { projectId: true, subject: true } },
           predecessor: { select: { subject: true } },
         },
       });
@@ -92,14 +93,15 @@ export async function DELETE(
 
       await tx.workPackageRelation.delete({ where: { id: relationId } });
 
-      await tx.activityLog.create({
-        data: {
-          workPackageId: relation.successorId,
-          userId: auth.user.id,
-          action: "REMOVED_DEPENDENCY",
-          changesJson: {
-            predecessor: { from: relation.predecessor.subject, to: null },
-          },
+      await recordProjectActivity(tx, {
+        projectId: relation.successor.projectId,
+        workPackageId: relation.successorId,
+        targetSubject: relation.successor.subject,
+        userId: auth.user.id,
+        scope: "DEPENDENCY",
+        action: "REMOVED_DEPENDENCY",
+        changesJson: {
+          predecessor: { from: relation.predecessor.subject, to: null },
         },
       });
 

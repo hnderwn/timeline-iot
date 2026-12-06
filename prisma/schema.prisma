@@ -40,17 +40,18 @@ enum RelationType {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  passwordHash String
-  role         Role          @default(MEMBER)
-  sessions     Session[]
-  assigned     WorkPackage[] @relation("Assignee")
-  authored     WorkPackage[] @relation("Author")
-  comments     Comment[]
-  activities   ActivityLog[]
-  createdAt    DateTime      @default(now())
+  id              String           @id @default(cuid())
+  email           String           @unique
+  name            String
+  passwordHash    String
+  role            Role             @default(MEMBER)
+  sessions        Session[]
+  assigned        WorkPackage[]    @relation("Assignee")
+  authored        WorkPackage[]    @relation("Author")
+  comments        Comment[]
+  activities      ActivityLog[]
+  projectVersions ProjectVersion[]
+  createdAt       DateTime         @default(now())
 }
 
 model Session {
@@ -65,44 +66,66 @@ model Session {
 }
 
 model Project {
-  id           String        @id @default(cuid())
+  id           String               @id @default(cuid())
   name         String
-  slug         String        @unique
+  slug         String               @unique
   description  String?
   workPackages WorkPackage[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  notionConfig ProjectNotionConfig?
+  activityLogs ActivityLog[]
+  versions     ProjectVersion[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model ProjectNotionConfig {
+  id                  String    @id @default(cuid())
+  projectId           String    @unique
+  project             Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  encryptedToken      String
+  databaseId          String
+  databaseTitle       String?
+  databaseUrl         String?
+  propertyMappingJson Json?
+  lastSyncedAt        DateTime?
+  lastSyncDirection   String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 }
 
 model WorkPackage {
-  id           String                @id @default(cuid())
-  projectId    String
-  project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parentId     String?
-  parent       WorkPackage?          @relation("Hierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children     WorkPackage[]         @relation("Hierarchy")
-  type         WorkPackageType       @default(TASK)
-  subject      String
-  description  String?
-  status       WorkPackageStatus     @default(NEW)
-  priority     Priority              @default(NORMAL)
-  assigneeId   String?
-  assignee     User?                 @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  authorId     String
-  author       User                  @relation("Author", fields: [authorId], references: [id])
-  startDate    DateTime?
-  dueDate      DateTime?
-  progress     Int                   @default(0)
-  position     Int                   @default(0)
-  predecessors WorkPackageRelation[] @relation("Successor")
-  successors   WorkPackageRelation[] @relation("Predecessor")
-  comments     Comment[]
-  activities   ActivityLog[]
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  id                String                @id @default(cuid())
+  projectId         String
+  project           Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId          String?
+  parent            WorkPackage?          @relation("Hierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children          WorkPackage[]         @relation("Hierarchy")
+  type              WorkPackageType       @default(TASK)
+  subject           String
+  description       String?
+  status            WorkPackageStatus     @default(NEW)
+  priority          Priority              @default(NORMAL)
+  assigneeId        String?
+  assignee          User?                 @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  authorId          String
+  author            User                  @relation("Author", fields: [authorId], references: [id])
+  startDate         DateTime?
+  dueDate           DateTime?
+  progress          Int                   @default(0)
+  position          Int                   @default(0)
+  externalSource    String?
+  externalPageId    String?
+  externalUpdatedAt DateTime?
+  predecessors      WorkPackageRelation[] @relation("Successor")
+  successors        WorkPackageRelation[] @relation("Predecessor")
+  comments          Comment[]
+  activities        ActivityLog[]
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
 
   @@index([projectId, position])
   @@index([parentId])
+  @@unique([projectId, externalPageId])
 }
 
 model WorkPackageRelation {
@@ -130,14 +153,37 @@ model Comment {
 }
 
 model ActivityLog {
-  id            String      @id @default(cuid())
-  workPackageId String
-  workPackage   WorkPackage @relation(fields: [workPackageId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  projectId     String?
+  project       Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workPackageId String?
+  workPackage   WorkPackage? @relation(fields: [workPackageId], references: [id], onDelete: SetNull)
+  targetSubject String?
+  scope         String       @default("WORK_PACKAGE")
   userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
   action        String
   changesJson   Json?
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime     @default(now())
 
+  @@index([projectId, createdAt])
   @@index([workPackageId, createdAt])
+}
+
+model ProjectVersion {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  label         String
+  notes         String?
+  triggerType   String   @default("MANUAL")
+  snapshotJson  Json
+  itemCount     Int      @default(0)
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
 }

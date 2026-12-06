@@ -123,7 +123,7 @@ const THICKNESS_MAP: Record<
     gridBorderClass: "border-slate-100",
     barBorderClass: "border",
     taskBarHeight: 22,
-    phaseBarHeight: 16,
+    phaseBarHeight: 22,
     milestoneSizeClass: "h-3.5 w-3.5 border-2",
   },
   normal: {
@@ -133,7 +133,7 @@ const THICKNESS_MAP: Record<
     gridBorderClass: "border-slate-200",
     barBorderClass: "border-2",
     taskBarHeight: 26,
-    phaseBarHeight: 20,
+    phaseBarHeight: 26,
     milestoneSizeClass: "h-4 w-4 border-2",
   },
   thick: {
@@ -143,7 +143,7 @@ const THICKNESS_MAP: Record<
     gridBorderClass: "border-slate-300",
     barBorderClass: "border-2",
     taskBarHeight: 30,
-    phaseBarHeight: 24,
+    phaseBarHeight: 30,
     milestoneSizeClass: "h-5 w-5 border-[3px]",
   },
 };

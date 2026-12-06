@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 import {
   computeCascadedSchedule,
   computeSubtreeShiftPatches,
@@ -37,6 +38,7 @@ export async function syncProjectSchedule(
       id: true,
       parentId: true,
       type: true,
+      subject: true,
       startDate: true,
       dueDate: true,
       progress: true,
@@ -89,13 +91,14 @@ export async function syncProjectSchedule(
       }
 
       if (Object.keys(changes).length > 0) {
-        await tx.activityLog.create({
-          data: {
-            workPackageId: patch.id,
-            userId: actorId,
-            action: "AUTO_SCHEDULED",
-            changesJson: changes,
-          },
+        await recordProjectActivity(tx, {
+          projectId,
+          workPackageId: patch.id,
+          targetSubject: previous.subject,
+          userId: actorId,
+          scope: "SCHEDULER",
+          action: "AUTO_SCHEDULED",
+          changesJson: changes,
         });
       }
     }
@@ -171,15 +174,16 @@ export async function createWorkPackageWithSchedule(
       },
     });
 
-    await tx.activityLog.create({
-      data: {
-        workPackageId: created.id,
-        userId: input.authorId,
-        action: "CREATED",
-        changesJson: {
-          subject: { from: null, to: created.subject },
-          type: { from: null, to: created.type },
-        },
+    await recordProjectActivity(tx, {
+      projectId: input.projectId,
+      workPackageId: created.id,
+      targetSubject: created.subject,
+      userId: input.authorId,
+      scope: "WORK_PACKAGE",
+      action: "CREATED",
+      changesJson: {
+        subject: { from: null, to: created.subject },
+        type: { from: null, to: created.type },
       },
     });
 
@@ -352,13 +356,14 @@ export async function updateWorkPackageWithSchedule(
     }
 
     if (Object.keys(changes).length > 0) {
-      await tx.activityLog.create({
-        data: {
-          workPackageId: existing.id,
-          userId: input.actorId,
-          action: isShiftingParentSubtree ? "SHIFTED_SUBTREE" : "UPDATED",
-          changesJson: changes,
-        },
+      await recordProjectActivity(tx, {
+        projectId: existing.projectId,
+        workPackageId: existing.id,
+        targetSubject: updated.subject,
+        userId: input.actorId,
+        scope: isShiftingParentSubtree ? "SCHEDULER" : "WORK_PACKAGE",
+        action: isShiftingParentSubtree ? "SHIFTED_SUBTREE" : "UPDATED",
+        changesJson: changes,
       });
     }
 
@@ -444,14 +449,15 @@ export async function createWorkPackageRelationWithCascade(
       },
     });
 
-    await tx.activityLog.create({
-      data: {
-        workPackageId: successorId,
-        userId: actorId,
-        action: "ADDED_DEPENDENCY",
-        changesJson: {
-          predecessor: { from: null, to: pred.subject },
-        },
+    await recordProjectActivity(tx, {
+      projectId: pred.projectId,
+      workPackageId: successorId,
+      targetSubject: succ.subject,
+      userId: actorId,
+      scope: "DEPENDENCY",
+      action: "ADDED_DEPENDENCY",
+      changesJson: {
+        predecessor: { from: null, to: pred.subject },
       },
     });
 

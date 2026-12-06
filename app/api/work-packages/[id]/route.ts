@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/api-guard";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 import {
   syncProjectSchedule,
   updateWorkPackageWithSchedule,
@@ -127,11 +128,24 @@ export async function DELETE(
     await prisma.$transaction(async (tx) => {
       const existing = await tx.workPackage.findUnique({
         where: { id },
-        select: { id: true, projectId: true },
+        select: { id: true, projectId: true, subject: true, type: true },
       });
       if (!existing) {
         throw new Error("Work Package tidak ditemukan.");
       }
+
+      await recordProjectActivity(tx, {
+        projectId: existing.projectId,
+        workPackageId: null,
+        targetSubject: existing.subject,
+        userId: auth.user.id,
+        scope: "WORK_PACKAGE",
+        action: "DELETED",
+        changesJson: {
+          subject: { from: existing.subject, to: null },
+          type: { from: existing.type, to: null },
+        },
+      });
 
       await tx.workPackage.delete({ where: { id } });
       await syncProjectSchedule(tx, existing.projectId, auth.user.id);

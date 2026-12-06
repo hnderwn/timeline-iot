@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/api-guard";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 import { syncProjectSchedule } from "@/lib/services/work-package-service";
 
 /**
@@ -55,15 +56,15 @@ export async function POST(
         },
       });
 
-      await tx.activityLog.create({
-        data: {
-          workPackageId: created.id,
-          userId: auth.user.id,
-          action: "CREATED",
-          changesJson: {
-            subject: { from: null, to: created.subject },
-            source: { from: source.subject, to: "DUPLICATE" },
-          },
+      await recordProjectActivity(tx, {
+        projectId: source.projectId,
+        workPackageId: created.id,
+        targetSubject: created.subject,
+        userId: auth.user.id,
+        scope: "WORK_PACKAGE",
+        action: "DUPLICATED",
+        changesJson: {
+          subject: { from: source.subject, to: created.subject },
         },
       });
 

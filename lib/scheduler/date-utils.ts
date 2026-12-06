@@ -40,6 +40,21 @@ export function diffUtcDays(start: Date, end: Date): number {
   return Math.round((endUtc - startUtc) / MS_PER_DAY);
 }
 
+const SHORT_MONTHS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
 /**
  * @description Memformat objek Date menjadi string ISO YYYY-MM-DD berbasis UTC
  * @param {Date | null | undefined} date - Tanggal yang akan diformat
@@ -48,4 +63,31 @@ export function diffUtcDays(start: Date, end: Date): number {
 export function formatUtcDateString(date: Date | null | undefined): string {
   if (!date) return "";
   return toUtcDay(date).toISOString().slice(0, 10);
+}
+
+/**
+ * @description Memformat rentang tanggal ringkas untuk label pekerjaan pada bar Gantt Chart
+ * @param {Date | string | null | undefined} startDate - Tanggal mulai
+ * @param {Date | string | null | undefined} dueDate - Tanggal selesai
+ * @returns {string} Label tanggal ringkas (misal "01 Des - 05 Des" atau "10 Des")
+ */
+export function formatCompactDateRange(
+  startDate: Date | string | null | undefined,
+  dueDate: Date | string | null | undefined
+): string {
+  if (!startDate && !dueDate) return "";
+  const start = toUtcDay(startDate ?? dueDate!);
+  const due = toUtcDay(dueDate ?? startDate!);
+
+  const formatSingle = (d: Date, includeYear: boolean) => {
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const mon = SHORT_MONTHS_ID[d.getUTCMonth()];
+    return includeYear ? `${day} ${mon} ${d.getUTCFullYear()}` : `${day} ${mon}`;
+  };
+
+  const crossYear = start.getUTCFullYear() !== due.getUTCFullYear();
+  if (start.getTime() === due.getTime()) {
+    return formatSingle(start, false);
+  }
+  return `${formatSingle(start, crossYear)} - ${formatSingle(due, crossYear)}`;
 }

@@ -11,6 +11,7 @@ import { SWATCH_HEX_COLORS } from "@/lib/gantt/type-palette";
 import {
   addUtcDays,
   diffUtcDays,
+  formatCompactDateRange,
   formatUtcDateString,
   toUtcDay,
 } from "@/lib/scheduler/date-utils";
@@ -45,6 +46,25 @@ interface BarBounds {
   barY: number;
   barH: number;
   isSummary: boolean;
+  dateLabel: string;
+}
+
+function formatBarExportLabel(
+  subject: string,
+  progress: number,
+  dateLabel: string,
+  isSummary: boolean,
+  isMilestone: boolean
+): string {
+  if (isMilestone) {
+    return dateLabel ? `${subject} (${dateLabel})` : subject;
+  }
+  if (isSummary) {
+    return dateLabel
+      ? `${subject} (${progress}% · ${dateLabel})`
+      : `${subject} (${progress}%)`;
+  }
+  return dateLabel ? `${subject} (${dateLabel})` : subject;
 }
 
 function escapeXml(value: string): string {
@@ -172,6 +192,7 @@ export function buildGanttSvgDocument({
       item.type === "MILESTONE"
         ? Math.max(18, dayWidthPx)
         : Math.max(16, geom.width);
+    const dateLabel = formatCompactDateRange(effectiveStart, effectiveDue);
 
     boundsById.set(item.id, {
       left: barX,
@@ -180,16 +201,28 @@ export function buildGanttSvgDocument({
       barY,
       barH,
       isSummary,
+      dateLabel,
     });
 
     if (item.type === "MILESTONE") {
       const cx = barX + dayWidthPx / 2;
-      const estW = estimateTextWidth(item.subject, 10, true) + 12;
+      const mLabel = formatBarExportLabel(
+        item.subject,
+        item.progress,
+        dateLabel,
+        false,
+        true
+      );
+      const estW = estimateTextWidth(mLabel, 10, true) + 12;
       maxContentRightEdge = Math.max(maxContentRightEdge, cx + 12 + estW + 16);
     } else if (theme.labelPosition === "outside") {
-      const labelText = isSummary
-        ? `${item.subject} (${item.progress}%)`
-        : item.subject;
+      const labelText = formatBarExportLabel(
+        item.subject,
+        item.progress,
+        dateLabel,
+        isSummary,
+        false
+      );
       const estW = estimateTextWidth(labelText, 11, isSummary) + 12;
       maxContentRightEdge = Math.max(
         maxContentRightEdge,
@@ -422,16 +455,23 @@ export function buildGanttSvgDocument({
     if (item.type === "MILESTONE") {
       const cx = bounds.left + dayWidthPx / 2;
       const cy = bounds.centerY;
+      const milestoneLabel = formatBarExportLabel(
+        item.subject,
+        item.progress,
+        bounds.dateLabel,
+        false,
+        true
+      );
       parts.push(
         `<polygon points="${cx},${cy - 7} ${cx + 7},${cy} ${cx},${cy + 7} ${cx - 7},${cy}" fill="${hex.fill}" stroke="${hex.border}" stroke-width="2"/>`
       );
-      const pillW = estimateTextWidth(item.subject, 10, true) + 8;
+      const pillW = estimateTextWidth(milestoneLabel, 10, true) + 8;
       parts.push(
         `<rect x="${cx + 9}" y="${cy - 8}" width="${pillW}" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>`
       );
       parts.push(
         `<text x="${cx + 12}" y="${cy + 3.5}" fill="#0f172a" font-size="10" font-weight="bold">${escapeXml(
-          item.subject
+          milestoneLabel
         )}</text>`
       );
       return;
@@ -447,9 +487,13 @@ export function buildGanttSvgDocument({
       );
     }
 
-    const labelText = bounds.isSummary
-      ? `${item.subject} (${item.progress}%)`
-      : item.subject;
+    const labelText = formatBarExportLabel(
+      item.subject,
+      item.progress,
+      bounds.dateLabel,
+      bounds.isSummary,
+      false
+    );
 
     if (theme.labelPosition === "outside") {
       const labelX = bounds.left + bounds.width + 8;

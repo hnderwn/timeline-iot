@@ -9,6 +9,7 @@ import {
   ChevronDown,
   FolderKanban,
   GanttChartSquare,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -98,6 +99,9 @@ export function AppShell({
   const timelineHref = activeProject ? `/projects/${activeProject.slug}` : "/";
   const overviewHref = activeProject
     ? `/projects/${activeProject.slug}/overview`
+    : "/";
+  const historyHref = activeProject
+    ? `/projects/${activeProject.slug}/history`
     : "/";
 
   return (
@@ -240,6 +244,19 @@ export function AppShell({
                     >
                       <LayoutDashboard className="h-4 w-4" />
                       <span>Overview Proyek</span>
+                    </Link>
+
+                    <Link
+                      href={historyHref}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition",
+                        pathname === historyHref
+                          ? "bg-sky-50 text-[#1A67A3]"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      )}
+                    >
+                      <History className="h-4 w-4" />
+                      <span>Latest Activity</span>
                     </Link>
                   </nav>
                 </div>

@@ -27,7 +27,7 @@ interface CreateWorkPackageDialogProps {
 }
 
 /**
- * @description Dialog modal untuk membuat Work Package baru (Summary Task, Task, Milestone, atau Bug)
+ * @description Dialog modal untuk membuat Work Package baru (Summary Task, Task, Milestone, atau Issue)
  * @param {CreateWorkPackageDialogProps} props - State modal, opsi parent, member tim, dan callback refresh
  * @returns {JSX.Element} Dialog pembuatan Work Package
  */

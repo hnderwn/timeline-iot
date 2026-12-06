@@ -133,14 +133,14 @@ export const TYPE_LABELS: Record<WorkPackageTypeValue, string> = {
   PHASE: "Summary Task",
   TASK: "Task",
   MILESTONE: "Milestone",
-  BUG: "Bug",
+  BUG: "Issue",
 };
 
 export const TYPE_SHORT_BADGES: Record<WorkPackageTypeValue, string> = {
   PHASE: "SUMM",
   TASK: "TASK",
   MILESTONE: "MS",
-  BUG: "BUG",
+  BUG: "ISSUE",
 };
 
 export const TYPE_BADGE_CLASSES: Record<WorkPackageTypeValue, string> = {

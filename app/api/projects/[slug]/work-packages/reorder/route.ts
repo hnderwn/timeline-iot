@@ -5,6 +5,7 @@ import {
   computeTreeReorder,
   type DropPosition,
 } from "@/lib/gantt/reorder-utils";
+import { recordProjectActivity } from "@/lib/services/activity-log-service";
 import { syncProjectSchedule } from "@/lib/services/work-package-service";
 
 const VALID_POSITIONS: DropPosition[] = ["before", "after", "inside"];
@@ -51,7 +52,7 @@ export async function POST(
     await prisma.$transaction(async (tx) => {
       const nodes = await tx.workPackage.findMany({
         where: { projectId: project.id },
-        select: { id: true, parentId: true, position: true },
+        select: { id: true, subject: true, parentId: true, position: true },
       });
 
       const originalDragged = nodes.find((n) => n.id === draggedId);
@@ -72,22 +73,16 @@ export async function POST(
       }
 
       const movedPatch = patches.find((p) => p.id === draggedId);
-      if (
-        originalDragged &&
-        movedPatch &&
-        originalDragged.parentId !== movedPatch.parentId
-      ) {
-        await tx.activityLog.create({
-          data: {
-            workPackageId: draggedId,
-            userId: auth.user.id,
-            action: "UPDATED",
-            changesJson: {
-              parentId: {
-                from: originalDragged.parentId,
-                to: movedPatch.parentId,
-              },
-            },
+      if (originalDragged && movedPatch) {
+        await recordProjectActivity(tx, {
+          projectId: project.id,
+          workPackageId: draggedId,
+          targetSubject: originalDragged.subject,
+          userId: auth.user.id,
+          scope: "WORK_PACKAGE",
+          action: "REORDERED",
+          changesJson: {
+            position: { from: originalDragged.position, to: movedPatch.position },
           },
         });
       }

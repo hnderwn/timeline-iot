@@ -6,9 +6,11 @@ import {
   ArrowRight,
   CheckCircle2,
   Flag,
+  History,
   Layers,
 } from "lucide-react";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { fetchProjectActivityLogs } from "@/lib/services/activity-log-service";
 import {
   fetchAllProjects,
   fetchProjectWorkspaceData,
@@ -42,6 +44,10 @@ async function ProjectOverviewLoader({
   }
 
   const { project, workPackages, users } = workspace;
+  const latestLogs = await fetchProjectActivityLogs({
+    projectId: project.id,
+    limit: 5,
+  });
   const totalCount = workPackages.length;
   const doneCount = workPackages.filter((wp) => wp.status === "DONE").length;
   const blockedCount = workPackages.filter((wp) => wp.status === "BLOCKED").length;
@@ -230,6 +236,57 @@ async function ProjectOverviewLoader({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Latest Activity Ringkas */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <History className="h-4 w-4 text-[#1A67A3]" />
+                <span>Latest Activity Proyek</span>
+              </h2>
+              <Link
+                href={`/projects/${project.slug}/history`}
+                className="flex items-center gap-1 text-xs font-semibold text-[#1A67A3] hover:underline"
+              >
+                <span>Lihat Semua &amp; Snapshot</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            {latestLogs.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Belum ada aktivitas tercatat pada proyek ini.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {latestLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+                        {log.action}
+                      </span>
+                      <span className="font-medium text-slate-800">
+                        {log.workPackage?.subject ??
+                          log.targetSubject ??
+                          "Aktivitas Proyek"}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {log.user.name} ·{" "}
+                      {new Date(log.createdAt).toLocaleString("id-ID", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
